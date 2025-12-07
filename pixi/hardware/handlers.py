@@ -1,0 +1,83 @@
+"""Hardware action handlers for Pixi robot."""
+
+import time
+from pixi.hardware.driver import HARDWARE
+from pixi.display.roboeyes_fast import CURIOUS, SAD, HAPPY, DEFAULT, TIRED
+
+
+
+
+
+
+def handle_follow_person(face_data=None, gesture=None):
+    """Follow detected person with eyes and movement."""
+    if face_data:
+        cx = face_data.get("center_x", 0.5)
+        cy = face_data.get("center_y", 0.5)
+        HARDWARE.look_at(cx, cy)
+
+def handle_come_closer(face_data=None, gesture=None):
+    """Move toward person."""
+    HARDWARE.set_wheels(0.3, 0.3)
+    time.sleep(0.5)
+    HARDWARE.stop_motors()
+
+def handle_happy_dance(face_data=None, gesture=None):
+    """Perform happy dance animation."""
+    HARDWARE.set_face("happy")
+    for _ in range(2):
+        HARDWARE.set_wheels(0.4, -0.4)
+        time.sleep(0.3)
+        HARDWARE.set_wheels(-0.4, 0.4)
+        time.sleep(0.3)
+    HARDWARE.stop_motors()
+
+def handle_look_around(face_data=None, gesture=None):
+    """Scan environment by looking around."""
+    positions = [(0.2, 0.5), (0.8, 0.5), (0.5, 0.2), (0.5, 0.8), (0.5, 0.5)]
+    for x, y in positions:
+        HARDWARE.look_at(x, y)
+        time.sleep(0.4)
+
+def handle_stop(face_data=None, gesture=None):
+    """Stop all motors and remain still."""
+    HARDWARE.stop_motors()
+
+
+
+
+def make_stub_handler(state_manager, action_enum, mood=None):
+    """Generic handler: log and optionally set eye mood."""
+    def handler(face_data=None, gesture=None):
+        info = ""
+        if face_data:
+            info += f" [Target: x={face_data.get('center_x',0):.2f}]"
+        current_state = state_manager.get_state()
+        print(f"[Hardware] Executing: {action_enum.value}{info} [State: {current_state}]")
+        if mood is not None:
+            state_manager.eyes.mood = mood
+    return handler
+
+def make_enjoy_touch_handler(state_manager):
+    """Special handler for ENJOY_TOUCH (happy reaction)."""
+    def handler(face_data=None, gesture=None):
+        info = ""
+        if face_data:
+            info += f" [Target: x={face_data.get('center_x',0):.2f}]"
+        current_state = state_manager.get_state()
+        print(f"[Hardware] Executing: ENJOY_TOUCH{info} [State: {current_state}]")
+        
+        # Access eyes object
+        if hasattr(state_manager, 'eyes') and state_manager.eyes is not None:
+            eyes = state_manager.eyes
+            print(f"[Hardware] Setting eyes to HAPPY mood and laughing...")
+            eyes.mood = HAPPY
+            eyes.curious = True
+            if hasattr(eyes, "laugh"):
+                eyes.laugh()
+                print(f"[Hardware] Laugh animation triggered!")
+            else:
+                print(f"[Hardware] WARNING: Eyes object has no 'laugh' method")
+        else:
+            print(f"[Hardware] WARNING: No eyes object found in state_manager")
+    return handler

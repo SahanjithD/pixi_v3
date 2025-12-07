@@ -1,0 +1,24 @@
+# Combined requirements for Pixi with display support
+# Brain/AI requirements (from pixi_v2)
+langchain
+langchain-openai
+python-dotenv
+
+# Vision requirements  
+opencv-python
+mediapipe
+tflite-runtime
+
+# Audio requirements
+vosk
+pvrecorder
+pvporcupine
+
+# Display requirements (from display-env)
+adafruit-circuitpython-rgb-display
+pillow
+numpy
+
+# GPIO/Hardware
+RPi.GPIO
+adafruit-blinka
