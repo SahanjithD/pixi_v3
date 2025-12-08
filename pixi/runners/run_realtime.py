@@ -103,14 +103,14 @@ def attach_real_handlers(state_manager: StateManager):
     make_stub = hw_handlers.make_stub_handler
     make_enjoy_touch = hw_handlers.make_enjoy_touch_handler
 
-    # Wire all actions to handlers with appropriate moods
+    # Wire all actions to handlers with appropriate moods and movements
     ACTION_REGISTRY.attach_handler(
         ActionName.FOLLOW_PERSON,
         make_stub(state_manager, ActionName.FOLLOW_PERSON, mood=CURIOUS),
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.COME_CLOSER,
-        make_stub(state_manager, ActionName.COME_CLOSER, mood=CURIOUS),
+        hw_handlers.handle_come_closer,
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.ENJOY_TOUCH,
@@ -118,7 +118,7 @@ def attach_real_handlers(state_manager: StateManager):
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.DO_A_HAPPY_DANCE,
-        make_stub(state_manager, ActionName.DO_A_HAPPY_DANCE, mood=HAPPY),
+        hw_handlers.handle_happy_dance,
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.GREET_HAPPILY,
@@ -126,7 +126,7 @@ def attach_real_handlers(state_manager: StateManager):
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.LOOK_AROUND,
-        make_stub(state_manager, ActionName.LOOK_AROUND, mood=DEFAULT),
+        hw_handlers.handle_look_around,
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.SEARCH_FOR_HUMAN,

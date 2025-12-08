@@ -142,6 +142,18 @@ class ESP32MotorDriver:
         """Stop all motors"""
         return self._send_command("S")
     
+    def happy_expression(self):
+        """Execute happy expression movement"""
+        return self._send_command("HAPPY")
+    
+    def scared_expression(self):
+        """Execute scared expression movement"""
+        return self._send_command("SCARED")
+    
+    def confused_expression(self):
+        """Execute confused expression movement"""
+        return self._send_command("CONFUSED")
+    
     def set_wheels(self, left_speed: float, right_speed: float):
         """
         Set individual wheel speeds (compatibility with existing code)

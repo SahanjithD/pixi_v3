@@ -23,14 +23,60 @@ def handle_come_closer(face_data=None, gesture=None):
     HARDWARE.stop_motors()
 
 def handle_happy_dance(face_data=None, gesture=None):
-    """Perform happy dance animation."""
+    """Perform happy dance animation - wiggle forward and back."""
     HARDWARE.set_face("happy")
-    for _ in range(2):
-        HARDWARE.set_wheels(0.4, -0.4)
-        time.sleep(0.3)
-        HARDWARE.set_wheels(-0.4, 0.4)
-        time.sleep(0.3)
+    
+    # Happy wiggle: forward-back movement
+    HARDWARE.set_wheels(0.8, 0.8)  # Forward
+    time.sleep(0.2)
     HARDWARE.stop_motors()
+    time.sleep(0.2)
+    
+    HARDWARE.set_wheels(-0.8, -0.8)  # Backward
+    time.sleep(0.2)
+    HARDWARE.stop_motors()
+    time.sleep(0.5)
+
+def handle_scared(face_data=None, gesture=None):
+    """Scared expression - back away quickly."""
+    HARDWARE.set_face("scared")
+    
+    # Back away movement
+    HARDWARE.set_wheels(-0.8, -0.8)  # Backward
+    time.sleep(0.2)
+    HARDWARE.stop_motors()
+    time.sleep(0.2)
+    
+    HARDWARE.set_wheels(-0.8, -0.8)  # Backward again
+    time.sleep(0.2)
+    HARDWARE.stop_motors()
+    time.sleep(0.5)
+
+def handle_confused(face_data=None, gesture=None):
+    """Confused expression - look left and right."""
+    # Look right
+    HARDWARE.set_wheels(0.8, -0.8)
+    time.sleep(0.1)
+    HARDWARE.stop_motors()
+    time.sleep(0.2)
+    
+    # Look left
+    HARDWARE.set_wheels(-0.8, 0.8)
+    time.sleep(0.2)
+    HARDWARE.stop_motors()
+    time.sleep(0.2)
+    
+    # Look right
+    HARDWARE.set_wheels(0.8, -0.8)
+    time.sleep(0.2)
+    HARDWARE.stop_motors()
+    time.sleep(0.2)
+    
+    # Look left
+    HARDWARE.set_wheels(-0.8, 0.8)
+    time.sleep(0.1)
+    HARDWARE.stop_motors()
+    time.sleep(0.5)
 
 def handle_look_around(face_data=None, gesture=None):
     """Scan environment by looking around."""

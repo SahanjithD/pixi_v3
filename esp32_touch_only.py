@@ -52,6 +52,45 @@ def turn_right(speed=80):
     pwm_set(IN3, 0)
     pwm_set(IN4, speed)
 
+# Expression actions
+def happy():
+    """Happy expression - wiggle forward/back"""
+    forward(80)
+    time.sleep(0.2)
+    stop_all()
+    time.sleep(0.2)
+    backward(80)
+    time.sleep(0.2)
+    stop_all()
+
+def scared():
+    """Scared expression - back away quickly"""
+    backward(80)
+    time.sleep(0.2)
+    stop_all()
+    time.sleep(0.2)
+    backward(80)
+    time.sleep(0.2)
+    stop_all()
+
+def confused():
+    """Confused expression - look left/right"""
+    turn_right(80)
+    time.sleep(0.1)
+    stop_all()
+    time.sleep(0.2)
+    turn_left(80)
+    time.sleep(0.2)
+    stop_all()
+    time.sleep(0.2)
+    turn_right(80)
+    time.sleep(0.2)
+    stop_all()
+    time.sleep(0.2)
+    turn_left(80)
+    time.sleep(0.1)
+    stop_all()
+
 # Buffer for commands
 buffer = []
 
@@ -104,6 +143,12 @@ while True:
                                     turn_right(speed)
                                 elif action == 'S':
                                     stop_all()
+                                elif action == 'HAPPY':
+                                    happy()
+                                elif action == 'SCARED':
+                                    scared()
+                                elif action == 'CONFUSED':
+                                    confused()
                     else:
                         buffer.append(c)
                 else:
