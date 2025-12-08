@@ -30,6 +30,11 @@ class LocalBrain:
         
         # Track last known face for continuity
         self.last_face_data: Optional[Dict[str, float]] = None
+        
+        # --- ACTION PERSISTENCE (Prevents oscillation) ---
+        self.current_action: Optional[ActionName] = None
+        self.action_start_time: float = 0.0
+        self.action_cooldowns: Dict[ActionName, float] = {}  # action -> time when it can run again
 
     def decide(self, frame: np.ndarray, is_listening: bool = False, is_touching: bool = False) -> Dict[str, Any]:
         """
@@ -138,9 +143,14 @@ class LocalBrain:
         else:
             scores[ActionName.SEARCH_FOR_HUMAN] = 0.0
 
+
         # C. Play / Dance
-        # Needs high energy and excitement
-        scores[ActionName.DO_A_HAPPY_DANCE] = (current_state['excitement'] * current_state['energy']) * 0.7
+        # Only when excitement is EXTREMELY high (>0.85) and has energy
+        # This prevents constant happy dance when person detected (excitement ~0.79)
+        if current_state['excitement'] > 0.85 and current_state['energy'] > 0.7:
+            scores[ActionName.DO_A_HAPPY_DANCE] = (current_state['excitement'] * current_state['energy']) * 0.6
+        else:
+            scores[ActionName.DO_A_HAPPY_DANCE] = 0.0
 
         # D. Sleep / Nap (Boredom)
         # If very bored or somewhat tired
@@ -177,10 +187,49 @@ class LocalBrain:
             scores[ActionName.STRETCH] = 0.0
 
         # ---------------------------------------------------------
-        # 4. SELECT WINNER
+        # 4. SELECT WINNER WITH HYSTERESIS (Prevents oscillation)
         # ---------------------------------------------------------
+        now = time.time()
+        
+        # Remove expired cooldowns
+        expired_actions = [a for a, t in self.action_cooldowns.items() if now >= t]
+        for action in expired_actions:
+            del self.action_cooldowns[action]
+        
+        # Apply cooldowns - set score to 0 if on cooldown
+        for action in self.action_cooldowns.keys():
+            if action in scores:
+                scores[action] = 0.0
+        
         best_action = max(scores, key=scores.get)
         best_score = scores[best_action]
+        
+        # **HYSTERESIS**: Only switch if new action is significantly better (20% threshold)
+        # or current action has been running for minimum duration
+        MIN_ACTION_DURATION = 2.0  # seconds - must run action for at least this long
+        SWITCH_THRESHOLD = 0.2     # new action must be 20% better to interrupt
+        
+        if self.current_action is not None and self.current_action in scores:
+            current_score = scores[self.current_action]
+            action_duration = now - self.action_start_time
+            
+            # Stay with current action if:
+            # 1. It hasn't run for minimum duration yet, OR
+            # 2. New action isn't significantly better
+            if action_duration < MIN_ACTION_DURATION or best_score < (current_score + SWITCH_THRESHOLD):
+                best_action = self.current_action
+                best_score = current_score
+        
+        # If switching to a new action, set cooldown on the old one
+        if best_action != self.current_action:
+            if self.current_action is not None:
+                # Set cooldown based on action type
+                cooldown_duration = self._get_action_cooldown(self.current_action)
+                self.action_cooldowns[self.current_action] = now + cooldown_duration
+            
+            # Start new action
+            self.current_action = best_action
+            self.action_start_time = now
         
         # Update state with the decision (so we don't repeat greetings)
         self.state.update_after_action(best_action)
@@ -191,6 +240,18 @@ class LocalBrain:
             face_data, 
             gesture
         )
+
+    def _get_action_cooldown(self, action: ActionName) -> float:
+        """Return cooldown duration in seconds for specific actions."""
+        # Motor-heavy actions need longer cooldowns
+        if action == ActionName.DO_A_HAPPY_DANCE:
+            return 10.0  # Can't happy dance again for 10 seconds
+        elif action in (ActionName.GREET_HAPPILY, ActionName.WIGGLE_EXCITEDLY):
+            return 5.0
+        elif action in (ActionName.STRETCH, ActionName.TILT_HEAD_CURIOUSLY):
+            return 3.0
+        else:
+            return 1.0  # Default cooldown
 
     def _pack_decision(self, action, reason, face, gesture):
         return {

@@ -478,6 +478,7 @@ class FastRoboEyes:
     def laugh(self):
         """Play laugh animation"""
         self._laugh = True
+
     
     def wink(self, left=None, right=None):
         """Wink one eye"""

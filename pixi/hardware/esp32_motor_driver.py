@@ -61,6 +61,8 @@ class ESP32MotorDriver:
             return False
         
         try:
+            # DEBUG: Print every command sent
+            print(f"[Motors] CMD-> '{command}'")
             # Send simple single-letter command
             self.serial.write(f"{command}\n".encode())
             self.serial.flush()

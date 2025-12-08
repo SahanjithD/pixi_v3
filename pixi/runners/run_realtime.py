@@ -102,6 +102,8 @@ def attach_real_handlers(state_manager: StateManager):
     # Short names for factory functions in hw_handlers
     make_stub = hw_handlers.make_stub_handler
     make_enjoy_touch = hw_handlers.make_enjoy_touch_handler
+    make_look_around = hw_handlers.make_look_around_handler
+    make_scared = hw_handlers.make_scared_handler
 
     # Wire all actions to handlers with appropriate moods and movements
     ACTION_REGISTRY.attach_handler(
@@ -117,8 +119,14 @@ def attach_real_handlers(state_manager: StateManager):
         make_enjoy_touch(state_manager),
     )
     ACTION_REGISTRY.attach_handler(
+        ActionName.BACK_AWAY_SCARED,
+        make_scared(state_manager),
+        # hw_handlers.handle_scared,
+    )
+    ACTION_REGISTRY.attach_handler(
         ActionName.DO_A_HAPPY_DANCE,
         hw_handlers.handle_happy_dance,
+        # make_stub(state_manager, ActionName.DO_A_HAPPY_DANCE, mood=HAPPY),
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.GREET_HAPPILY,
@@ -126,7 +134,7 @@ def attach_real_handlers(state_manager: StateManager):
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.LOOK_AROUND,
-        hw_handlers.handle_look_around,
+        make_look_around(state_manager),
     )
     ACTION_REGISTRY.attach_handler(
         ActionName.SEARCH_FOR_HUMAN,
@@ -215,7 +223,7 @@ def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = 
 
     # 5. Initialize Vision (Native Pipe Method)
     print("[Pixi] Initialization: Starting native rpicam-vid process...")
-    W, H = 640, 480
+    W, H = 640, 360
     FRAME_SIZE = int(W * H * 1.5)
     cmd = [
         "rpicam-vid", "-t", "0", "--inline", "--nopreview", 
@@ -292,6 +300,9 @@ def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = 
             
             # --- D. THINK (Utility AI) ---
             decision = brain.decide(frame=frame, is_listening=is_listening)
+            
+            # DEBUG: Print action decision
+            print(f"[Brain] Decided: {decision['action'].value} | Reason: {decision.get('reason', 'N/A')}")
 
             # --- D2. EYE TRACKING (face -> direction) ---
             face = decision.get("face_data")
@@ -322,6 +333,8 @@ def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = 
             # --- E. ACT (Dispatch) ---
             action_name = decision["action"]
             action_desc = ACTION_REGISTRY.get(action_name)
+            
+            print(f"[Action] Dispatching: {action_name.value}")  # DEBUG
             
             if action_desc:
                 action_desc.dispatch(
