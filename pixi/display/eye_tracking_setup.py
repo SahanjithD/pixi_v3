@@ -8,6 +8,9 @@ from pixi.display.roboeyes_fast import (
     N, NE, E, SE, S, SW, W, NW
 )
 
+
+
+
 def setup_eyes(width=320, height=240, baudrate=64000000):
     rst = digitalio.DigitalInOut(board.D24)
     rst.direction = digitalio.Direction.OUTPUT
@@ -74,3 +77,31 @@ def coords_to_direction(cx, cy):
         "CC": 0
     }
     return direction_map.get(direction_str, 0)
+
+
+def make_stub_handler(state_manager, action_enum, mood=None):
+    """Generic handler: log and optionally set eye mood."""
+    def handler(face_data=None, gesture=None):
+        info = ""
+        if face_data:
+            info += f" [Target: x={face_data.get('center_x',0):.2f}]"
+        current_state = state_manager.get_state()
+        print(f"[Hardware] Executing: {action_enum.value}{info} [State: {current_state}]")
+        if mood is not None:
+            state_manager.eyes.mood = mood
+    return handler
+
+def make_enjoy_touch_handler(state_manager):
+    """Special handler for ENJOY_TOUCH (happy reaction)."""
+    def handler(face_data=None, gesture=None):
+        info = ""
+        if face_data:
+            info += f" [Target: x={face_data.get('center_x',0):.2f}]"
+        current_state = state_manager.get_state()
+        print(f"[Hardware] Executing: ENJOY_TOUCH{info} [State: {current_state}]")
+        eyes = state_manager.eyes
+        eyes.mood = HAPPY
+        eyes.curious = True
+        if hasattr(eyes, "laugh"):
+            eyes.laugh()
+    return handler

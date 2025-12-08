@@ -12,6 +12,7 @@ from pathlib import Path
 from pixi.display.eye_tracking_setup import setup_eyes as et_setup_eyes, coords_to_direction
 from pixi.display.roboeyes_fast import CURIOUS, SAD
 
+
 # --- HARDWARE IMPORTS ---
 import digitalio
 import board
@@ -97,43 +98,51 @@ def setup_display():
 
 def attach_real_handlers(state_manager: StateManager):
     """Wires ActionNames to actual Eye Movements and logs State."""
+
+    # Short names for factory functions in hw_handlers
+    make_stub = hw_handlers.make_stub_handler
+    make_enjoy_touch = hw_handlers.make_enjoy_touch_handler
+
+    # Wire all actions to handlers with appropriate moods
+    ACTION_REGISTRY.attach_handler(
+        ActionName.FOLLOW_PERSON,
+        make_stub(state_manager, ActionName.FOLLOW_PERSON, mood=CURIOUS),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.COME_CLOSER,
+        make_stub(state_manager, ActionName.COME_CLOSER, mood=CURIOUS),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.ENJOY_TOUCH,
+        make_enjoy_touch(state_manager),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.DO_A_HAPPY_DANCE,
+        make_stub(state_manager, ActionName.DO_A_HAPPY_DANCE, mood=HAPPY),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.GREET_HAPPILY,
+        make_stub(state_manager, ActionName.GREET_HAPPILY, mood=HAPPY),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.LOOK_AROUND,
+        make_stub(state_manager, ActionName.LOOK_AROUND, mood=DEFAULT),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.SEARCH_FOR_HUMAN,
+        make_stub(state_manager, ActionName.SEARCH_FOR_HUMAN, mood=SAD),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.LISTEN_TO_USER,
+        make_stub(state_manager, ActionName.LISTEN_TO_USER, mood=DEFAULT),
+    )
+    ACTION_REGISTRY.attach_handler(
+        ActionName.EMERGENCY_SHUTDOWN,
+        make_stub(state_manager, ActionName.EMERGENCY_SHUTDOWN, mood=TIRED),
+    )
+
+
     
-    def _stub_handler(action_enum, mood=None):
-        def handler(face_data=None, gesture=None):
-            info = ""
-            if face_data:
-                info += f" [Target: x={face_data.get('center_x',0):.2f}]"
-            current_state = state_manager.get_state()
-            print(f"[Hardware] Executing: {action_enum.value}{info} [State: {current_state}]")
-            if mood is not None and hasattr(state_manager, 'eyes'):
-                state_manager.eyes.mood = mood
-        return handler
-
-    def enjoy_touch_handler(face_data=None, gesture=None):
-        # Mimic test_touch_sensor.py happy reaction
-        info = ""
-        if face_data:
-            info += f" [Target: x={face_data.get('center_x',0):.2f}]"
-        current_state = state_manager.get_state()
-        print(f"[Hardware] Executing: ENJOY_TOUCH{info} [State: {current_state}]")
-        if hasattr(state_manager, 'eyes'):
-            eyes = state_manager.eyes
-            eyes.mood = HAPPY
-            eyes.curious = True
-            if hasattr(eyes, 'laugh'):
-                eyes.laugh()
-
-    # Wire all actions to stubs with appropriate moods
-    ACTION_REGISTRY.attach_handler(ActionName.FOLLOW_PERSON, _stub_handler(ActionName.FOLLOW_PERSON, mood=CURIOUS))
-    ACTION_REGISTRY.attach_handler(ActionName.COME_CLOSER, _stub_handler(ActionName.COME_CLOSER, mood=CURIOUS))
-    ACTION_REGISTRY.attach_handler(ActionName.ENJOY_TOUCH, enjoy_touch_handler)
-    ACTION_REGISTRY.attach_handler(ActionName.DO_A_HAPPY_DANCE, _stub_handler(ActionName.DO_A_HAPPY_DANCE, mood=HAPPY))
-    ACTION_REGISTRY.attach_handler(ActionName.GREET_HAPPILY, _stub_handler(ActionName.GREET_HAPPILY, mood=HAPPY))
-    ACTION_REGISTRY.attach_handler(ActionName.LOOK_AROUND, _stub_handler(ActionName.LOOK_AROUND, mood=DEFAULT))
-    ACTION_REGISTRY.attach_handler(ActionName.SEARCH_FOR_HUMAN, _stub_handler(ActionName.SEARCH_FOR_HUMAN, mood=SAD))
-    ACTION_REGISTRY.attach_handler(ActionName.LISTEN_TO_USER, _stub_handler(ActionName.LISTEN_TO_USER, mood=DEFAULT))
-    ACTION_REGISTRY.attach_handler(ActionName.EMERGENCY_SHUTDOWN, _stub_handler(ActionName.EMERGENCY_SHUTDOWN, mood=TIRED))
-
 def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = False):
     print("[Pixi] Booting up System...")
 
@@ -149,26 +158,39 @@ def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = 
     # 2. Initialize Hardware (Display & Eyes)
     print("[Pixi] Initializing Eyes...")
     eyes, display = setup_display()
-    
+        
     if eyes:
         # Make eyes accessible from state for handlers
         state.eyes = eyes
+
         attach_real_handlers(state)
         print("[Pixi] Eyes & Motors Connected to Action System.")
+
     else:
         print("[Pixi] Running without eyes (Stubbed).")
         from pixi.core.actions import attach_stub_handlers
         attach_stub_handlers(state_manager=state)
 
-    # 3. Initialize ESP32 Touch Sensor
+    # 3. Initialize ESP32 Motor & Touch Sensor
     esp32_ser = None
+    motor_driver = None
     try:
+        from pixi.hardware.esp32_motor_driver import get_motor_driver
+        
         ESP32_PORT = '/dev/ttyACM0'
-        esp32_ser = serial.Serial(ESP32_PORT, 115200, timeout=0.1)
-        time.sleep(0.5)
-        print(f"[Pixi] ESP32 Touch Sensor connected on {ESP32_PORT}")
+        motor_driver = get_motor_driver(port=ESP32_PORT, baudrate=115200)
+        
+        if motor_driver.connect():
+            # Attach to HARDWARE for motor control
+            HARDWARE.attach_motor_driver(motor_driver)
+            esp32_ser = motor_driver.serial  # Use same serial for touch sensor
+            print(f"[Pixi] ESP32 Motors & Touch Sensor connected on {ESP32_PORT}")
+        else:
+            motor_driver = None
+            esp32_ser = None
     except Exception as e:
-        print(f"[Pixi] ESP32 Touch Sensor not available: {e}")
+        print(f"[Pixi] ESP32 not available: {e}")
+        motor_driver = None
         esp32_ser = None
 
     # 4. Initialize Audio
@@ -318,7 +340,9 @@ def main(camera_index: int = 0, enable_audio: bool = True, show_preview: bool = 
         cam_process.terminate()
         stop_event.set()
         render_thread.join()
-        if esp32_ser:
+        if motor_driver:
+            motor_driver.disconnect()
+        if esp32_ser and esp32_ser != (motor_driver.serial if motor_driver else None):
             esp32_ser.close()
         if display:
             from PIL import Image

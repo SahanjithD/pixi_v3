@@ -8,12 +8,24 @@ class RobotHardware:
         # Optional references to eyes/display so other modules can hook in
         self.eyes = None
         self.display = None
+        self.motor_driver = None  # ESP32 motor driver
+
+    def attach_motor_driver(self, motor_driver):
+        """Attach ESP32 motor driver"""
+        self.motor_driver = motor_driver
+        print("[HW] Motor driver attached")
 
     def set_wheels(self, left: float, right: float):
+        """Set wheel speeds (-1.0 to 1.0)"""
         self.current_speed = (left, right)
+        if self.motor_driver:
+            self.motor_driver.set_wheels(left, right)
         # print(f"[MOTORS] L={left:.2f} | R={right:.2f}") # Commented out to reduce noise
 
     def stop_motors(self):
+        """Stop all motors"""
+        if self.motor_driver:
+            self.motor_driver.stop()
         self.set_wheels(0, 0)
 
     def set_face(self, expression_name: str):
