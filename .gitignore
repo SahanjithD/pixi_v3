@@ -30,3 +30,7 @@ Thumbs.db
 
 # Local data or models cache (keep committed models in models/)
 *.tmp
+# Environment variables (never commit real keys)
+.env
+.env.*
+!.env.example
